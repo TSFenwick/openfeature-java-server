@@ -230,4 +230,37 @@ public class EvaluationDetailConverterTest {
         assertEquals(2, metadata.getInteger("variationIndex"));
         assertEquals(true, metadata.getBoolean("inExperiment"));
     }
+
+    @Test
+    public void itReusesFlagMetadataForTheSameReasonAndVariation() {
+        EvaluationDetail<Boolean> first = EvaluationDetail.fromValue(
+                true, 1, EvaluationReason.ruleMatch(4, "the-rule-id"));
+        EvaluationDetail<Boolean> second = EvaluationDetail.fromValue(
+                true, 1, EvaluationReason.ruleMatch(4, "the-rule-id"));
+
+        assertSame(
+                evaluationDetailConverter.toEvaluationDetails(first).getFlagMetadata(),
+                evaluationDetailConverter.toEvaluationDetails(second).getFlagMetadata());
+    }
+
+    @Test
+    public void itBuildsFlagMetadataForEachReasonAndVariation() {
+        ImmutableMetadata firstVariation = metadataFor(0, EvaluationReason.ruleMatch(4, "the-rule-id"));
+        ImmutableMetadata secondVariation = metadataFor(1, EvaluationReason.ruleMatch(4, "the-rule-id"));
+        ImmutableMetadata otherRule = metadataFor(1, EvaluationReason.ruleMatch(5, "other-rule-id"));
+        ImmutableMetadata defaultValue = metadataFor(EvaluationDetail.NO_VARIATION, EvaluationReason.off());
+        ImmutableMetadata offVariation = metadataFor(0, EvaluationReason.off());
+
+        assertEquals(0, firstVariation.getInteger("variationIndex"));
+        assertEquals(1, secondVariation.getInteger("variationIndex"));
+        assertEquals(5, otherRule.getInteger("ruleIndex"));
+        assertEquals("other-rule-id", otherRule.getString("ruleId"));
+        assertNull(defaultValue.getInteger("variationIndex"));
+        assertEquals(0, offVariation.getInteger("variationIndex"));
+    }
+
+    private ImmutableMetadata metadataFor(int variationIndex, EvaluationReason reason) {
+        return evaluationDetailConverter.toEvaluationDetails(
+                EvaluationDetail.fromValue(true, variationIndex, reason)).getFlagMetadata();
+    }
 }
